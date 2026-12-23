@@ -136,6 +136,7 @@ The test object in the report includes the following [CTRF properties](https://c
 | `retries`   | Number  | Optional | The number of retries attempted for the test.                                       |
 | `flaky`     | Boolean | Optional | Indicates whether the test result is flaky.                                         |
 | `browser`   | String  | Optional | The browser used for the test.                                                      |
+| `threadId`  | String  | Optional | The worker that ran the test: `worker-<cid>`, after the shard label if any.         |
 
 ## Extra
 

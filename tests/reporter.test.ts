@@ -490,6 +490,71 @@ describe("Reporter output", () => {
 	});
 });
 
+describe("threadId", () => {
+	const run = (
+		suite: any,
+		options: CtrfReporterConfigOptions = {},
+		runner: Record<string, unknown> = {},
+	) => {
+		const reporter = new GenerateCtrfReport({ ...mockOptions, ...options });
+		const runnerStats = { ...getRunnerForSuite(suite), ...runner };
+		reporter.onRunnerStart(runnerStats);
+		reporter.onSuiteStart(suite);
+		for (const testStats of suite.tests) {
+			reporter.onTestStart(testStats);
+			reporter.onTestEnd(testStats);
+		}
+		reporter.onRunnerEnd(runnerStats);
+		return reporter.ctrfReport.results.tests;
+	};
+
+	test("names the worker that ran each test", () => {
+		const tests = run(SUITES.suite_2passed, {}, { cid: "0-3" });
+		expect(tests.map((entry) => entry.threadId)).toEqual([
+			"worker-0-3",
+			"worker-0-3",
+		]);
+	});
+
+	test("puts the shard label first", () => {
+		const tests = run(SUITES.suite_2passed, { shardId: "2-of-4" });
+		expect(tests[0].threadId).toBe("2-of-4/worker-0-0");
+	});
+
+	test("covers framework retries, which run in the same worker", () => {
+		const [entry] = run(SUITES.suite_1passed_withRetries);
+		expect(entry.threadId).toBe("worker-0-0");
+		expect(entry.retryAttempts?.map((attempt) => attempt.threadId)).toEqual([
+			"worker-0-0",
+		]);
+	});
+
+	test("keeps the worker of an earlier attempt after a spec file retry", () => {
+		const suite = {
+			...SUITES.suite_1passed_1failed,
+			file: "/tests/sample/threadId.e2e.js",
+		};
+		const options = { runId: "thread-id-run" };
+		run(suite, options, { cid: "0-1" });
+		const tests = run(suite, options, { cid: "0-2", retry: 1 });
+
+		const retried = tests.find((entry) => entry.status === "failed");
+		expect(retried?.threadId).toBe("worker-0-2");
+		expect(retried?.retryAttempts?.map((attempt) => attempt.threadId)).toEqual([
+			"worker-0-1",
+		]);
+	});
+
+	test("is omitted from minimal reports and without a cid", () => {
+		expect(
+			run(SUITES.suite_2passed, { minimal: true })[0].threadId,
+		).toBeUndefined();
+		expect(
+			run(SUITES.suite_2passed, {}, { cid: undefined })[0].threadId,
+		).toBeUndefined();
+	});
+});
+
 describe("Reporter params", () => {
 	test("all params + capabilities", () => {
 		const suite = SUITES.suite_2passed;
