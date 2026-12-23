@@ -206,6 +206,7 @@ export default class GenerateCtrfReport extends WDIOReporter {
 
 	private previousReport?: CTRFReport;
 	private outputShardId?: string;
+	private threadId?: string;
 	private testVariant = "";
 	private identity(test: TestStats): string {
 		return testIdentity(
@@ -250,6 +251,7 @@ export default class GenerateCtrfReport extends WDIOReporter {
 			this.reporterConfigOptions.shardId,
 			"shardId",
 		);
+		this.threadId = this.threadIdFor(runner);
 		const caps: WebdriverIO.Capabilities = runner.capabilities as any;
 		this.testVariant = JSON.stringify([
 			caps?.browserName ?? "",
@@ -302,6 +304,20 @@ export default class GenerateCtrfReport extends WDIOReporter {
 				console.error(`CTRF: Error reading previous report ${String(e)}`);
 			}
 		}
+	}
+
+	/**
+	 * CTRF threadId for the tests of this runner. WebdriverIO runs each spec file
+	 * in its own worker process, identified by `cid`, and a spec file retry keeps
+	 * the `cid`. When this report labels a shard, the label comes first
+	 * (`2-of-4/worker-0-0`), so threads stay distinct when shard reports are
+	 * merged.
+	 */
+	private threadIdFor(runner: RunnerStats): string | undefined {
+		if (!runner.cid) return undefined;
+		return this.outputShardId
+			? `${this.outputShardId}/worker-${runner.cid}`
+			: `worker-${runner.cid}`;
 	}
 
 	onTestStart(test: TestStats): void {
@@ -427,6 +443,7 @@ export default class GenerateCtrfReport extends WDIOReporter {
 						trace: previousTest.trace,
 						start: previousTest.start,
 						stop: previousTest.stop,
+						threadId: previousTest.threadId,
 					},
 				];
 				ctrfTest.retries = ctrfTest.retryAttempts.length;
@@ -439,6 +456,7 @@ export default class GenerateCtrfReport extends WDIOReporter {
 							attempt: index + 1,
 							attemptId: crypto.randomUUID(),
 							status: "failed",
+							threadId: this.threadId,
 						}),
 					);
 				}
@@ -456,6 +474,7 @@ export default class GenerateCtrfReport extends WDIOReporter {
 			ctrfTest.suite = [this.currentSuite];
 			ctrfTest.filePath = this.currentSpecFile;
 			ctrfTest.browser = this.currentBrowser;
+			ctrfTest.threadId = this.threadId;
 		}
 
 		// Add runtime metadata (extra) if present

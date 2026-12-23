@@ -16,6 +16,11 @@ const milliseconds = (value) =>
 		: value instanceof Date
 			? value.getTime()
 			: value;
+// A WebdriverIO worker process is named by its runner's cid, after the shard
+// label when there is one.
+const thread = (native, options) => ({
+	threadId: `${options.shardId ? `${options.shardId}/` : ""}worker-${native.runner.cid}`,
+});
 export function expectedReport(native, options = {}) {
 	const groups = new Map();
 	for (const event of native.events) {
@@ -59,6 +64,10 @@ export function expectedReport(native, options = {}) {
 				]
 					.filter(Boolean)
 					.join(" "),
+				...thread(native, options),
+				...(prior.length
+					? { retryAttempts: prior.map(() => thread(native, options)) }
+					: {}),
 				start: milliseconds(final.start),
 				...(final.end ? { stop: milliseconds(final.end) } : {}),
 				...(final.state === "failed" && final.error
