@@ -74,7 +74,7 @@
 		"ctrf": "0.6.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
+		"@biomejs/biome": "2.6.12",
 		"@types/node": "26.6.11",
 		"tsup": "9.0.0",
 		"typescript": "npm:@typescript/typescript6@6.0.2",
